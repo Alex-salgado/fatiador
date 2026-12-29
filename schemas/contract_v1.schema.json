@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fatiador-web.local/schemas/contract_v1.schema.json",
+  "title": "Fatiador Contract v1",
+  "description": "Contrato único compartilhado entre Frontend (TypeScript/zod) e Evals/LLM Studio (Python/Pydantic v2). Sem clamping silencioso.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "paper",
+    "orientation",
+    "sizing",
+    "fit_mode",
+    "auto_trim",
+    "overlap_mm",
+    "marks",
+    "image_adjust",
+    "skip_blank_pages"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "type": "integer",
+      "default": 1
+    },
+    "paper": {
+      "type": "string",
+      "enum": ["A4", "A3"],
+      "default": "A4"
+    },
+    "orientation": {
+      "type": "string",
+      "enum": ["portrait", "landscape"],
+      "default": "portrait"
+    },
+    "sizing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "anchor", "value_cm", "grid_cols", "grid_rows", "max_sheets"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["physical_cm", "max_sheets", "grid"],
+          "default": "grid"
+        },
+        "anchor": {
+          "type": "string",
+          "enum": ["max_side", "width"],
+          "default": "max_side"
+        },
+        "value_cm": {
+          "type": ["number", "null"],
+          "minimum": 10,
+          "maximum": 600,
+          "default": null
+        },
+        "grid_cols": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 20,
+          "default": 2
+        },
+        "grid_rows": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 20,
+          "default": 2
+        },
+        "max_sheets": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 100,
+          "default": null
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "mode": { "const": "physical_cm" } }
+          },
+          "then": {
+            "properties": {
+              "value_cm": { "type": "number", "minimum": 10, "maximum": 600 },
+              "grid_cols": { "type": "null" },
+              "grid_rows": { "type": "null" },
+              "max_sheets": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "mode": { "const": "grid" } }
+          },
+          "then": {
+            "properties": {
+              "value_cm": { "type": "null" },
+              "grid_cols": { "type": "integer", "minimum": 1, "maximum": 20 },
+              "grid_rows": { "type": "integer", "minimum": 1, "maximum": 20 },
+              "max_sheets": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "mode": { "const": "max_sheets" } }
+          },
+          "then": {
+            "properties": {
+              "value_cm": { "type": "null" },
+              "grid_cols": { "type": "null" },
+              "grid_rows": { "type": "null" },
+              "max_sheets": { "type": "integer", "minimum": 1, "maximum": 100 }
+            }
+          }
+        }
+      ]
+    },
+    "fit_mode": {
+      "type": "string",
+      "enum": ["contain", "cover"],
+      "default": "contain"
+    },
+    "auto_trim": {
+      "type": "boolean",
+      "default": false
+    },
+    "overlap_mm": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 15,
+      "default": 10
+    },
+    "marks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crop_marks", "guide_lines", "page_numbers"],
+      "properties": {
+        "crop_marks": { "type": "boolean", "default": true },
+        "guide_lines": { "type": "boolean", "default": true },
+        "page_numbers": { "type": "boolean", "default": false }
+      }
+    },
+    "image_adjust": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grayscale", "brightness", "contrast", "sharpness"],
+      "properties": {
+        "grayscale": { "type": "boolean", "default": false },
+        "brightness": { "type": "number", "minimum": -100, "maximum": 100, "default": 0 },
+        "contrast": { "type": "number", "minimum": -100, "maximum": 100, "default": 0 },
+        "sharpness": { "type": "number", "minimum": 0, "maximum": 100, "default": 0 }
+      }
+    },
+    "skip_blank_pages": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

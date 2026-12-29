@@ -1,0 +1,11 @@
+# Node / Frontend
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.local
+
+# Ambiente local
+.env
+.env.*

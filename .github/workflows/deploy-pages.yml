@@ -1,0 +1,91 @@
+name: CI/CD — Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: CI — Validar, Testar e Compilar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências travadas (npm ci)
+        run: npm ci
+
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+
+      - name: Executar testes unitários (Vitest)
+        run: npm test
+
+      - name: Gerar build de produção (dist/)
+        run: npm run build
+        env:
+          BASE_PATH: ./
+
+      - name: Auditar dist/ (segurança, privacidade e assets)
+        shell: bash
+        run: |
+          if grep -rnIE "GEMINI_API_KEY|AIzaSy|x-goog-api-key|localhost:11434|generativelanguage\.googleapis\.com|@playwright/test" dist/; then
+            echo "ERRO: referência proibida encontrada em dist/!"
+            exit 1
+          fi
+          if grep -rnIE "<(script|link)[^>]+https?://|@import\s+url\(https?://" dist/; then
+            echo "ERRO: recurso CDN/externo encontrado em dist/!"
+            exit 1
+          fi
+          if find dist -type f \( -name "*.py" -o -name ".env*" -o -name "*.db" \) | grep -q .; then
+            echo "ERRO: arquivo Python/segredo/banco encontrado em dist/!"
+            exit 1
+          fi
+          for f in modelo-bailarina.webp modelo-astronauta.webp modelo-robo.webp; do
+            if [ ! -f "dist/samples/$f" ]; then
+              echo "ERRO: asset obrigatório dist/samples/$f ausente!"
+              exit 1
+            fi
+          done
+          echo "Auditoria de dist/ OK."
+
+      - name: Configurar GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Empacotar artefato estático (dist/)
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: CD — Publicar no GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
